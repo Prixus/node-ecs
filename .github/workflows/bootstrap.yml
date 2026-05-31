@@ -40,9 +40,14 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Run deploy.sh
+      - name: Deploy infrastructure
         env:
           GITHUB_SHA: ${{ github.sha }}
         run: |
           chmod +x infra/deploy.sh
           ./infra/deploy.sh ${{ secrets.AWS_ACCOUNT_ID }} ${{ env.AWS_REGION }} ${{ env.ENV }}
+
+      - name: Validate deployment
+        run: |
+          chmod +x infra/validate.sh
+          ./infra/validate.sh ${{ env.AWS_REGION }} ${{ env.ENV }}
