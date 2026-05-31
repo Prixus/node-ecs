@@ -34,6 +34,9 @@ Resources:
   # ---- Master credential secrets (auto-generated passwords) ----
   # GenerateSecretString runs only on CREATE, not on stack updates — the password
   # stays stable across deploys unless the secret itself is replaced.
+  # ExcludePunctuation: alphanumeric-only passwords avoid every URL-reserved
+  # character (?, #, [, ], %, +, =, etc.) that could break Prisma's parser
+  # when the password is interpolated into postgresql://user:PASS@host:port/db.
   UsersMasterSecret:
     Type: AWS::SecretsManager::Secret
     Properties:
@@ -43,7 +46,7 @@ Resources:
         SecretStringTemplate: '{"username":"users_service"}'
         GenerateStringKey: password
         PasswordLength: 32
-        ExcludeCharacters: '"@/\\:'
+        ExcludePunctuation: true
 
   OrdersMasterSecret:
     Type: AWS::SecretsManager::Secret
@@ -54,7 +57,7 @@ Resources:
         SecretStringTemplate: '{"username":"orders_service"}'
         GenerateStringKey: password
         PasswordLength: 32
-        ExcludeCharacters: '"@/\\:'
+        ExcludePunctuation: true
 
   # ---- users-service RDS instance ----
   UsersDbInstance:
