@@ -1,10 +1,17 @@
 #!/usr/bin/env bash
-# Post-deploy validation — exits non-zero if anything's wrong.
-# Usage: ./infra/validate.sh <region> [environment]
+# Post-deploy validation. Each subcommand exits non-zero on failure so it can
+# be wired up as its own GitHub Actions step.
+#
+# Usage:
+#   ./infra/validate.sh secrets  <region> [environment]
+#   ./infra/validate.sh services <region> [environment]
+#   ./infra/validate.sh alb      <region> [environment]
+#   ./infra/validate.sh all      <region> [environment]   # runs all three
 set -euo pipefail
 
-REGION="${1:?'region required'}"
-ENV="${2:-production}"
+CMD="${1:?'subcommand required: secrets | services | alb | all'}"
+REGION="${2:?'region required'}"
+ENV="${3:-production}"
 
 # ---- Validators ----
 
@@ -44,7 +51,7 @@ validate_service_stable() {
   echo "  PASS: ${service_name} is stable"
 }
 
-validate_alb_health() {
+validate_alb_smoke() {
   # Hit a real API route through the ALB — exercises the full path
   # (listener rule → target group → container → Prisma → RDS).
   local path="$1"
@@ -59,30 +66,51 @@ validate_alb_health() {
   echo "  PASS: ${url} returned 200"
 }
 
-# ---- Run validations ----
+# ---- Subcommands ----
 
-echo "==> Validating Secrets Manager"
-validate_secret_attached "${ENV}/users-service/master-credentials"
-validate_secret_attached "${ENV}/orders-service/master-credentials"
+run_secrets() {
+  echo "==> Validating Secrets Manager"
+  validate_secret_attached "${ENV}/users-service/master-credentials"
+  validate_secret_attached "${ENV}/orders-service/master-credentials"
+}
 
-echo ""
-echo "==> Validating ECS services"
-validate_service_stable users-service
-validate_service_stable orders-service
+run_services() {
+  echo "==> Validating ECS services"
+  validate_service_stable users-service
+  validate_service_stable orders-service
+}
 
-echo ""
-echo "==> Validating ALB endpoints"
-ALB_DNS=$(aws cloudformation describe-stacks \
-  --stack-name "${ENV}-cluster" \
-  --region "${REGION}" \
-  --query "Stacks[0].Outputs[?OutputKey=='ALBDnsName'].OutputValue" \
-  --output text)
+run_alb() {
+  echo "==> Smoke-testing ALB endpoints"
+  ALB_DNS=$(aws cloudformation describe-stacks \
+    --stack-name "${ENV}-cluster" \
+    --region "${REGION}" \
+    --query "Stacks[0].Outputs[?OutputKey=='ALBDnsName'].OutputValue" \
+    --output text)
 
-validate_alb_health "/api/v1/users"
-validate_alb_health "/api/v1/orders"
+  validate_alb_smoke "/api/v1/users"
+  validate_alb_smoke "/api/v1/orders"
 
-echo ""
-echo "====================================="
-echo "All validations passed!"
-echo "ALB URL: http://${ALB_DNS}"
-echo "====================================="
+  echo ""
+  echo "ALB URL: http://${ALB_DNS}"
+}
+
+# ---- Dispatch ----
+
+case "${CMD}" in
+  secrets)  run_secrets ;;
+  services) run_services ;;
+  alb)      run_alb ;;
+  all)
+    run_secrets
+    echo ""
+    run_services
+    echo ""
+    run_alb
+    ;;
+  *)
+    echo "Unknown subcommand: ${CMD}" >&2
+    echo "Usage: $0 {secrets|services|alb|all} <region> [environment]" >&2
+    exit 1
+    ;;
+esac

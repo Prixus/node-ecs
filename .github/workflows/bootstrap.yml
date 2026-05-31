@@ -47,7 +47,13 @@ jobs:
           chmod +x infra/deploy.sh
           ./infra/deploy.sh ${{ secrets.AWS_ACCOUNT_ID }} ${{ env.AWS_REGION }} ${{ env.ENV }}
 
-      - name: Validate deployment
+      - name: Validate — Secrets Manager
         run: |
           chmod +x infra/validate.sh
-          ./infra/validate.sh ${{ env.AWS_REGION }} ${{ env.ENV }}
+          ./infra/validate.sh secrets ${{ env.AWS_REGION }} ${{ env.ENV }}
+
+      - name: Validate — ECS services stable
+        run: ./infra/validate.sh services ${{ env.AWS_REGION }} ${{ env.ENV }}
+
+      - name: Smoke test — ALB endpoints
+        run: ./infra/validate.sh alb ${{ env.AWS_REGION }} ${{ env.ENV }}
