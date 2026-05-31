@@ -51,7 +51,7 @@ validate_service_stable() {
   echo "  PASS: ${service_name} is stable"
 }
 
-validate_alb_health() {
+validate_alb_smoke() {
   # Hit a real API route through the ALB — exercises the full path
   # (listener rule → target group → container → Prisma → RDS).
   local path="$1"
@@ -81,15 +81,15 @@ run_services() {
 }
 
 run_alb() {
-  echo "==> Validating ALB endpoints"
+  echo "==> Smoke-testing ALB endpoints"
   ALB_DNS=$(aws cloudformation describe-stacks \
     --stack-name "${ENV}-cluster" \
     --region "${REGION}" \
     --query "Stacks[0].Outputs[?OutputKey=='ALBDnsName'].OutputValue" \
     --output text)
 
-  validate_alb_health "/api/v1/users"
-  validate_alb_health "/api/v1/orders"
+  validate_alb_smoke "/api/v1/users"
+  validate_alb_smoke "/api/v1/orders"
 
   echo ""
   echo "ALB URL: http://${ALB_DNS}"

@@ -55,5 +55,5 @@ jobs:
       - name: Validate — ECS services stable
         run: ./infra/validate.sh services ${{ env.AWS_REGION }} ${{ env.ENV }}
 
-      - name: Validate — ALB endpoints
+      - name: Smoke test — ALB endpoints
         run: ./infra/validate.sh alb ${{ env.AWS_REGION }} ${{ env.ENV }}
