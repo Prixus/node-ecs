@@ -21,8 +21,8 @@ env:
   ENV: ${{ github.event.inputs.environment }}
 
 jobs:
-  bootstrap:
-    name: Deploy shared infrastructure + services
+  deploy:
+    name: Deploy CloudFormation stacks + push images
     runs-on: ubuntu-latest
     permissions:
       id-token: write
@@ -46,6 +46,23 @@ jobs:
         run: |
           chmod +x infra/deploy.sh
           ./infra/deploy.sh ${{ secrets.AWS_ACCOUNT_ID }} ${{ env.AWS_REGION }} ${{ env.ENV }}
+
+  validate:
+    name: Validate deployment
+    needs: deploy
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/github-actions-deploy
+          aws-region: ${{ env.AWS_REGION }}
 
       - name: Validate — Secrets Manager
         run: |
