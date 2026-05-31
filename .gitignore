@@ -4,4 +4,5 @@ generated/
 .env
 coverage/
 *.js.map
-.claude/
+.claude/*
+!.claude/skills/
