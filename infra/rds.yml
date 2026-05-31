@@ -5,11 +5,6 @@ Parameters:
   EnvironmentName:
     Type: String
     Default: production
-  DbPassword:
-    Type: String
-    NoEcho: true
-    MinLength: 16
-    Description: Master password for both RDS instances (min 16 chars)
 
 Resources:
 
@@ -36,6 +31,31 @@ Resources:
           SourceSecurityGroupId:
             Fn::ImportValue: !Sub ${EnvironmentName}-ECSSecurityGroup
 
+  # ---- Master credential secrets (auto-generated passwords) ----
+  # GenerateSecretString runs only on CREATE, not on stack updates — the password
+  # stays stable across deploys unless the secret itself is replaced.
+  UsersMasterSecret:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: !Sub ${EnvironmentName}/users-service/master-credentials
+      Description: RDS master credentials for users-service
+      GenerateSecretString:
+        SecretStringTemplate: '{"username":"users_service"}'
+        GenerateStringKey: password
+        PasswordLength: 32
+        ExcludeCharacters: '"@/\\:'
+
+  OrdersMasterSecret:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: !Sub ${EnvironmentName}/orders-service/master-credentials
+      Description: RDS master credentials for orders-service
+      GenerateSecretString:
+        SecretStringTemplate: '{"username":"orders_service"}'
+        GenerateStringKey: password
+        PasswordLength: 32
+        ExcludeCharacters: '"@/\\:'
+
   # ---- users-service RDS instance ----
   UsersDbInstance:
     Type: AWS::RDS::DBInstance
@@ -45,8 +65,8 @@ Resources:
       DBInstanceClass: db.t3.micro
       Engine: postgres
       EngineVersion: '16'
-      MasterUsername: users_service
-      MasterUserPassword: !Ref DbPassword
+      MasterUsername: !Sub '{{resolve:secretsmanager:${UsersMasterSecret}::username}}'
+      MasterUserPassword: !Sub '{{resolve:secretsmanager:${UsersMasterSecret}::password}}'
       DBName: usersdb
       AllocatedStorage: '20'
       StorageType: gp3
@@ -68,8 +88,8 @@ Resources:
       DBInstanceClass: db.t3.micro
       Engine: postgres
       EngineVersion: '16'
-      MasterUsername: orders_service
-      MasterUserPassword: !Ref DbPassword
+      MasterUsername: !Sub '{{resolve:secretsmanager:${OrdersMasterSecret}::username}}'
+      MasterUserPassword: !Sub '{{resolve:secretsmanager:${OrdersMasterSecret}::password}}'
       DBName: ordersdb
       AllocatedStorage: '20'
       StorageType: gp3
@@ -82,24 +102,47 @@ Resources:
       DeletionProtection: false
       PubliclyAccessible: false
 
-  # ---- Secrets Manager: full DATABASE_URL strings ----
+  # ---- SecretTargetAttachment: links each master secret to its RDS instance ----
+  # After this resolves, the secret JSON gets augmented with host, port, dbname,
+  # engine, and dbInstanceIdentifier — the AWS-recommended credential record shape.
+  UsersDbSecretAttachment:
+    Type: AWS::SecretsManager::SecretTargetAttachment
+    Properties:
+      SecretId: !Ref UsersMasterSecret
+      TargetId: !Ref UsersDbInstance
+      TargetType: AWS::RDS::DBInstance
+
+  OrdersDbSecretAttachment:
+    Type: AWS::SecretsManager::SecretTargetAttachment
+    Properties:
+      SecretId: !Ref OrdersMasterSecret
+      TargetId: !Ref OrdersDbInstance
+      TargetType: AWS::RDS::DBInstance
+
+  # ---- DATABASE_URL secrets (consumed by ECS tasks as a single env var) ----
+  # Built from auto-gen master password via dynamic reference — resolved at CFN
+  # processing time, so the actual password gets baked into this secret value.
   UsersDbSecret:
     Type: AWS::SecretsManager::Secret
+    DependsOn: UsersDbInstance
     Properties:
       Name: !Sub ${EnvironmentName}/users-service/database-url
       Description: Prisma DATABASE_URL for users-service
       SecretString: !Sub
-        - "postgresql://users_service:${DbPassword}@${Host}:5432/usersdb"
-        - Host: !GetAtt UsersDbInstance.Endpoint.Address
+        - "postgresql://users_service:${Password}@${Host}:5432/usersdb"
+        - Password: !Sub '{{resolve:secretsmanager:${UsersMasterSecret}::password}}'
+          Host: !GetAtt UsersDbInstance.Endpoint.Address
 
   OrdersDbSecret:
     Type: AWS::SecretsManager::Secret
+    DependsOn: OrdersDbInstance
     Properties:
       Name: !Sub ${EnvironmentName}/orders-service/database-url
       Description: Prisma DATABASE_URL for orders-service
       SecretString: !Sub
-        - "postgresql://orders_service:${DbPassword}@${Host}:5432/ordersdb"
-        - Host: !GetAtt OrdersDbInstance.Endpoint.Address
+        - "postgresql://orders_service:${Password}@${Host}:5432/ordersdb"
+        - Password: !Sub '{{resolve:secretsmanager:${OrdersMasterSecret}::password}}'
+          Host: !GetAtt OrdersDbInstance.Endpoint.Address
 
 Outputs:
   UsersDbSecretArn:
@@ -111,6 +154,16 @@ Outputs:
     Value: !Ref OrdersDbSecret
     Export:
       Name: !Sub ${EnvironmentName}-OrdersDbSecretArn
+
+  UsersMasterSecretArn:
+    Value: !Ref UsersMasterSecret
+    Export:
+      Name: !Sub ${EnvironmentName}-UsersMasterSecretArn
+
+  OrdersMasterSecretArn:
+    Value: !Ref OrdersMasterSecret
+    Export:
+      Name: !Sub ${EnvironmentName}-OrdersMasterSecretArn
 
   RdsSecurityGroupId:
     Value: !Ref RdsSecurityGroup
