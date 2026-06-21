@@ -1,0 +1,27 @@
+{
+  "name": "saml-cdk",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SAML 2.0 AWS Console federation — IAM SAML provider + roles (AWS CDK, TypeScript)",
+  "bin": {
+    "saml-federation": "bin/saml-federation.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "watch": "tsc -w",
+    "synth": "cdk synth",
+    "diff": "cdk diff",
+    "deploy": "cdk deploy",
+    "destroy": "cdk destroy"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "aws-cdk": "^2.130.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.3.3"
+  },
+  "dependencies": {
+    "aws-cdk-lib": "^2.130.0",
+    "constructs": "^10.3.0"
+  }
+}

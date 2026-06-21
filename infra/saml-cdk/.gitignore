@@ -1,0 +1,12 @@
+# Dependencies
+node_modules/
+
+# CDK synth output
+cdk.out/
+
+# Compiled TypeScript
+*.js
+*.d.ts
+
+# Your REAL IdP metadata export — keep the committed *.sample.xml, ignore the real one
+metadata/idp-metadata.xml
