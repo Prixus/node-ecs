@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ┌────────────────────────────────────────────────────────────────────────────┐
+  │  PLACEHOLDER ONLY — this is NOT a working metadata document.                 │
+  │                                                                              │
+  │  The CDK app reads this sample by default so `cdk synth` works for reading.  │
+  │  For a real deployment, export your IdP's federation metadata and save it    │
+  │  as  metadata/idp-metadata.xml , then deploy with:                           │
+  │      cdk deploy -c metadataPath=metadata/idp-metadata.xml                    │
+  │                                                                              │
+  │  Where to get the real metadata:                                            │
+  │    • AD FS:    https://<adfs-host>/FederationMetadata/2007-06/FederationMetadata.xml
+  │    • Entra ID: Enterprise app → Single sign-on → SAML →                      │
+  │               "SAML Certificates" → Federation Metadata XML → Download       │
+  └────────────────────────────────────────────────────────────────────────────┘
+-->
+<EntityDescriptor entityID="http://adfs.example.com/adfs/services/trust"
+                  xmlns="urn:oasis:names:tc:SAML:2.0:metadata">
+  <IDPSSODescriptor protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol">
+
+    <!-- The signing certificate. AWS/STS uses this to verify the signature on
+         each SAML assertion. This is the value that expires and must be rotated. -->
+    <KeyDescriptor use="signing">
+      <KeyInfo xmlns="http://www.w3.org/2000/09/xmldsig#">
+        <X509Data>
+          <X509Certificate>MIIC8DCCAdigAwIBAgIQ_REPLACE_WITH_YOUR_REAL_IDP_SIGNING_CERTIFICATE_THIS_IS_FAKE_PLACEHOLDER_DATA_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==</X509Certificate>
+        </X509Data>
+      </KeyInfo>
+    </KeyDescriptor>
+
+    <SingleLogoutService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect"
+                         Location="https://adfs.example.com/adfs/ls/"/>
+
+    <NameIDFormat>urn:oasis:names:tc:SAML:2.0:nameid-format:persistent</NameIDFormat>
+    <NameIDFormat>urn:oasis:names:tc:SAML:2.0:nameid-format:transient</NameIDFormat>
+
+    <SingleSignOnService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect"
+                         Location="https://adfs.example.com/adfs/ls/"/>
+    <SingleSignOnService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST"
+                         Location="https://adfs.example.com/adfs/ls/"/>
+
+  </IDPSSODescriptor>
+</EntityDescriptor>
